@@ -157,6 +157,55 @@ MainWindow::MainWindow(ConfigModel* model, QWidget* parent /*= 0*/) :
 	connect(m_themeButton, &QPushButton::clicked, this, &MainWindow::onThemeButtonClicked);
 	ui->mainControlLineLayout->addWidget(m_themeButton);
 
+	// Sound effects, part of the collapsible Settings section
+	auto makeRow = [this](const char* name, int max, QLabel*& label) {
+		auto* row = new QHBoxLayout();
+		label = new QLabel(this);
+		label->setMinimumWidth(80);
+		auto* slider = new QSlider(Qt::Horizontal, this);
+		slider->setObjectName(name);
+		slider->setRange(0, max);
+		row->addWidget(label);
+		row->addWidget(slider);
+		ui->verticalLayout_3->addLayout(row);
+		return slider;
+	};
+	QLabel* bassLabel = nullptr;
+	QLabel* echoLabel = nullptr;
+	auto* bassSlider = makeRow("sl_bassBoost", 12, bassLabel);
+	auto* echoSlider = makeRow("sl_echo", 10, echoLabel);
+	bassLabel->setText("Bass: 0");
+	echoLabel->setText("Echo: 0");
+	auto* fxRow = new QHBoxLayout();
+	auto* studioBox = new QCheckBox("Studio Sound", this);
+	studioBox->setObjectName("cb_studio");
+	auto* resetButton = new QPushButton("Reset", this);
+	resetButton->setToolTip("Restore the original sound (Bass, Echo and Studio off)");
+	resetButton->setAutoDefault(false);
+	fxRow->addWidget(studioBox);
+	fxRow->addStretch(1);
+	fxRow->addWidget(resetButton);
+	ui->verticalLayout_3->addLayout(fxRow);
+	connect(bassSlider, &QSlider::valueChanged, this, [this, bassLabel](int v) {
+		bassLabel->setText(QString("Bass: %1").arg(v));
+		if (v != m_model->getBassBoost())
+			m_model->setBassBoost(v);
+	});
+	connect(echoSlider, &QSlider::valueChanged, this, [this, echoLabel](int v) {
+		echoLabel->setText(QString("Echo: %1").arg(v));
+		if (v != m_model->getEcho())
+			m_model->setEcho(v);
+	});
+	connect(studioBox, &QCheckBox::toggled, this, [this](bool on) {
+		if (on != m_model->getStudioMode())
+			m_model->setStudioMode(on);
+	});
+	connect(resetButton, &QPushButton::clicked, this, [bassSlider, echoSlider, studioBox]() {
+		bassSlider->setValue(0);
+		echoSlider->setValue(0);
+		studioBox->setChecked(false);
+	});
+
 	settingsSection = new ExpandableSection("Settings", 200, this);
 	settingsSection->setContentLayout(*ui->settingsWidget->layout());
 	layout()->addWidget(settingsSection);
@@ -164,41 +213,6 @@ MainWindow::MainWindow(ConfigModel* model, QWidget* parent /*= 0*/) :
 	configsSection = new ExpandableSection("Configurations", 200, this);
 	configsSection->setContentLayout(*ui->configsWidget->layout());
 	layout()->addWidget(configsSection);
-
-	// Always visible sound toolbar at the bottom: applies to every sound, also while playing
-	auto* soundBar = new QFrame(this);
-	soundBar->setFrameShape(QFrame::StyledPanel);
-	soundBar->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
-	auto* barLayout = new QHBoxLayout(soundBar);
-	barLayout->setContentsMargins(8, 4, 8, 4);
-	auto* bassLabel = new QLabel("Bass: 0 dB", soundBar);
-	bassLabel->setMinimumWidth(80);
-	auto* bassSlider = new QSlider(Qt::Horizontal, soundBar);
-	bassSlider->setObjectName("sl_bassBoost");
-	bassSlider->setRange(0, 12);
-	auto* studioBox = new QCheckBox("Studio Sound", soundBar);
-	studioBox->setObjectName("cb_studio");
-	auto* resetButton = new QPushButton("Reset", soundBar);
-	resetButton->setToolTip("Restore the original sound (Bass 0 dB, Studio off)");
-	resetButton->setAutoDefault(false);
-	barLayout->addWidget(bassLabel);
-	barLayout->addWidget(bassSlider, 1);
-	barLayout->addWidget(studioBox);
-	barLayout->addWidget(resetButton);
-	layout()->addWidget(soundBar);
-	connect(bassSlider, &QSlider::valueChanged, this, [this, bassLabel](int v) {
-		bassLabel->setText(QString("Bass: %1 dB").arg(v));
-		if (v != m_model->getBassBoost())
-			m_model->setBassBoost(v);
-	});
-	connect(studioBox, &QCheckBox::toggled, this, [this](bool on) {
-		if (on != m_model->getStudioMode())
-			m_model->setStudioMode(on);
-	});
-	connect(resetButton, &QPushButton::clicked, this, [bassSlider, studioBox]() {
-		bassSlider->setValue(0);
-		studioBox->setChecked(false);
-	});
 
 	QAction* actChooseFile = new QAction("Choose File", this);
 	actChooseFile->setData((int)BC_CHOOSE);
@@ -1068,6 +1082,10 @@ void MainWindow::ModelObserver::notify(ConfigModel& model, ConfigModel::notifica
 	case ConfigModel::NOTIFY_SET_BASS_BOOST:
 		if (auto* s = p.findChild<QSlider*>("sl_bassBoost"))
 			s->setValue(data);
+		break;
+	case ConfigModel::NOTIFY_SET_ECHO:
+		if (auto* e = p.findChild<QSlider*>("sl_echo"))
+			e->setValue(data);
 		break;
 	case ConfigModel::NOTIFY_SET_STUDIO_MODE:
 		if (auto* b = p.findChild<QCheckBox*>("cb_studio"))

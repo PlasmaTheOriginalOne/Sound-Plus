@@ -76,6 +76,16 @@
          </property>
         </widget>
        </item>
+       <item>
+        <widget class="QLabel" name="label_plasma">
+         <property name="text">
+          <string>Telegram: &lt;a href=&quot;https://t.me/itsPlasma&quot;&gt;@itsPlasma&lt;/a&gt;&lt;br/&gt;GitHub: &lt;a href=&quot;https://github.com/PlasmaTheOriginalOne&quot;&gt;PlasmaTheOriginalOne&lt;/a&gt;</string>
+         </property>
+         <property name="openExternalLinks">
+          <bool>true</bool>
+         </property>
+        </widget>
+       </item>
       </layout>
      </item>
      <item>

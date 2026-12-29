@@ -40,6 +40,7 @@ class ConfigModel
 		NOTIFY_SET_THEME_MODE,
 		NOTIFY_SET_BASS_BOOST,
 		NOTIFY_SET_STUDIO_MODE,
+		NOTIFY_SET_ECHO,
 	};
 
 	class Observer
@@ -95,6 +96,12 @@ class ConfigModel
 		return m_bassBoost;
 	}
 	void setBassBoost(int val);
+
+	inline int getEcho() const
+	{
+		return m_echo;
+	}
+	void setEcho(int val);
 
 	inline bool getStudioMode() const
 	{
@@ -194,6 +201,7 @@ class ConfigModel
 	int m_volumeRemote;
 	int m_bassBoost = 0;
 	bool m_studioMode = false;
+	int m_echo = 0;
 	bool m_playbackLocal;
 	bool m_muteMyselfDuringPb;
 	int m_windowWidth;

@@ -130,30 +130,40 @@ int Sampler::fetchSamples(
 #endif
 
 	AudioEnhancer& fx = (&sb == &m_sbCapture) ? m_fxCapture : m_fxPlayback;
-	fx.configure(m_bassDb, m_studio);
+	fx.configure(m_bassDb, m_studio, m_echo);
 
 	if (channels == 1)
 	{
 		for (int i = 0; i < write; i++)
 		{
-			float l = in[i * 2], r = in[i * 2 + 1];
+			float l = m_volumeFactor * in[i * 2], r = m_volumeFactor * in[i * 2 + 1];
+			// volume limiter first, effects afterwards so they stay audible
+			pm.process(out[i] + (l + r) * 0.5f);
+			const float level = pm.getOutput();
+			const float gain = level > AMP_THRESH ? AMP_THRESH / level : 1.0f;
+			l *= gain;
+			r *= gain;
 			fx.process(l, r);
-			float sample = out[i] + m_volumeFactor * (l + r) * 0.5f;
-			pm.process(sample);
-			out[i] = pm.limit(sample, AMP_THRESH);
+			out[i] = pm.limit(out[i] * gain + (l + r) * 0.5f, 1.0e9f);
 		}
 	}
 	else
 	{
 		for (int i = 0; i < write; i++)
 		{
-			float l = in[i * 2], r = in[i * 2 + 1];
+			float l = m_volumeFactor * in[i * 2], r = m_volumeFactor * in[i * 2 + 1];
+			const float mix0 = out[i * channels + ciLeft] + l;
+			const float mix1 = out[i * channels + ciRight] + r;
+			pm.process(fabs(mix0) > fabs(mix1) ? mix0 : mix1);
+			const float level = pm.getOutput();
+			const float gain = level > AMP_THRESH ? AMP_THRESH / level : 1.0f;
+			l *= gain;
+			r *= gain;
 			fx.process(l, r);
-			float sample0 = out[i * channels + ciLeft] + m_volumeFactor * l;
-			float sample1 = out[i * channels + ciRight] + m_volumeFactor * r;
-			pm.process(fabs(sample0) > fabs(sample1) ? sample0 : sample1);
-			out[i * channels + ciLeft] = pm.limit(sample0, AMP_THRESH);
-			out[i * channels + ciRight] = pm.limit(sample1, AMP_THRESH);
+			const float other0 = out[i * channels + ciLeft] * gain;
+			const float other1 = out[i * channels + ciRight] * gain;
+			out[i * channels + ciLeft] = pm.limit(other0 + l, 1.0e9f);
+			out[i * channels + ciRight] = pm.limit(other1 + r, 1.0e9f);
 		}
 	}
 
@@ -298,6 +308,12 @@ void Sampler::setMuteMyself(bool enabled)
 void Sampler::setBassBoost(int db)
 {
 	m_bassDb = db;
+}
+
+
+void Sampler::setEcho(int level)
+{
+	m_echo = level;
 }
 
 

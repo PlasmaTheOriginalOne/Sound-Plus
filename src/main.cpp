@@ -70,6 +70,9 @@ void ModelObserver_Prog::notify(ConfigModel& model, ConfigModel::notifications_e
 	case ConfigModel::NOTIFY_SET_BASS_BOOST:
 		sampler->setBassBoost(data);
 		break;
+	case ConfigModel::NOTIFY_SET_ECHO:
+		sampler->setEcho(data);
+		break;
 	case ConfigModel::NOTIFY_SET_STUDIO_MODE:
 		sampler->setStudioMode(data != 0);
 		break;

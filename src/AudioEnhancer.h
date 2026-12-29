@@ -2,6 +2,7 @@
 #pragma once
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
 class AudioEnhancer
 {
@@ -44,15 +45,25 @@ class AudioEnhancer
 	AudioEnhancer()
 	{
 		m_rumble.highpass(30.0f);
-		m_air.shelf(8000.0f, 3.0f, true);
+		m_air.shelf(4500.0f, 6.0f, true);
+		m_mud.shelf(350.0f, -3.0f, false);
 	}
 
-	void configure(int bassDb, bool studio)
+	void configure(int bassDb, bool studio, int echo)
 	{
+		if (echo != m_echo)
+		{
+			if (m_echo == 0)
+				std::fill(m_delay.begin(), m_delay.end(), 0.0f);
+			m_echo = echo;
+		}
 		if (bassDb != m_bassDb)
 		{
 			m_bassDb = bassDb;
-			m_bass.shelf(110.0f, (float)bassDb, false);
+			// slider 0..12 gives up to +18 dB
+			m_bass.shelf(140.0f, 1.5f * bassDb, false);
+			// a little less overall level leaves room for the bass
+			m_trim = std::pow(10.0f, -0.25f * bassDb / 20.0f);
 		}
 		m_studio = studio;
 	}
@@ -62,35 +73,68 @@ class AudioEnhancer
 		m_bass.reset();
 		m_rumble.reset();
 		m_air.reset();
+		m_mud.reset();
+		m_limit = 0;
 		m_env = 0;
+		std::fill(m_delay.begin(), m_delay.end(), 0.0f);
 	}
 
-	// l and r are in 16 bit sample units.
+	// l and r are in 16 bit sample units. Call this after the volume limiter,
+	// otherwise the limiter takes the added level away again.
 	void process(float& l, float& r)
 	{
+		if (m_bassDb == 0 && !m_studio && m_echo == 0)
+			return;
 		if (m_bassDb > 0)
 		{
-			l = m_bass.run(l, 0);
-			r = m_bass.run(r, 1);
+			l = m_bass.run(l, 0) * m_trim;
+			r = m_bass.run(r, 1) * m_trim;
 		}
-		if (!m_studio)
-			return;
-		l = m_air.run(m_rumble.run(l, 0), 0);
-		r = m_air.run(m_rumble.run(r, 1), 1);
-		// Gentle 2.5:1 compressor, linked stereo, with make-up gain.
+		if (m_studio)
+		{
+			l = m_air.run(m_mud.run(m_rumble.run(l, 0), 0), 0);
+			r = m_air.run(m_mud.run(m_rumble.run(r, 1), 1), 1);
+			// wider stereo image
+			const float mid = 0.5f * (l + r), side = 0.75f * (l - r);
+			l = mid + side;
+			r = mid - side;
+			// 2.5:1 compressor, linked stereo, with make-up gain
+			const float level = std::max(std::fabs(l), std::fabs(r));
+			m_env += (level > m_env ? 0.004f : 0.00012f) * (level - m_env);
+			float gain = 1.6f;
+			if (m_env > 6000.0f)
+				gain *= std::pow(m_env / 6000.0f, -0.6f);
+			l *= gain;
+			r *= gain;
+		}
+		if (m_echo > 0)
+		{
+			// repeats every 250 ms; level 1..10 sets volume and number of repeats
+			const float wet = 0.06f * m_echo, feedback = 0.2f + 0.035f * m_echo;
+			const float dl = m_delay[m_pos], dr = m_delay[m_pos + 1];
+			m_delay[m_pos] = l + dl * feedback;
+			m_delay[m_pos + 1] = r + dr * feedback;
+			m_pos = (m_pos + 2) % m_delay.size();
+			l += dl * wet;
+			r += dr * wet;
+		}
+		// Peak limiter near full scale so the result never clips
 		const float peak = std::max(std::fabs(l), std::fabs(r));
-		m_env += (peak > m_env ? 0.004f : 0.00012f) * (peak - m_env);
-		const float threshold = 6000.0f;
-		float gain = 1.4f;
-		if (m_env > threshold)
-			gain *= std::pow(m_env / threshold, -0.6f);
-		l *= gain;
-		r *= gain;
+		m_limit = std::max(peak, m_limit * 0.9995f);
+		if (m_limit > 31000.0f)
+		{
+			l *= 31000.0f / m_limit;
+			r *= 31000.0f / m_limit;
+		}
 	}
 
   private:
-	Biquad m_bass, m_rumble, m_air;
+	Biquad m_bass, m_rumble, m_air, m_mud;
+	float m_trim = 1, m_limit = 0;
 	float m_env = 0;
 	int m_bassDb = 0;
+	int m_echo = 0;
+	std::vector<float> m_delay = std::vector<float>(2 * 12000, 0.0f);
+	size_t m_pos = 0;
 	bool m_studio = false;
 };

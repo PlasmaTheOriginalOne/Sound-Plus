@@ -53,6 +53,7 @@ class Sampler : public QObject
 	void setMuteMyself(bool enabled);
 	void setBassBoost(int db);
 	void setStudioMode(bool enabled);
+	void setEcho(int level);
 	void pausePlayback();
 	void unpausePlayback();
 	inline state_e getState() const
@@ -101,4 +102,5 @@ class Sampler : public QObject
 	AudioEnhancer m_fxPlayback;
 	std::atomic<int> m_bassDb {0};
 	std::atomic<bool> m_studio {false};
+	std::atomic<int> m_echo {0};
 };
