@@ -45,6 +45,11 @@ class PeakMeter
 	{
 		if (output > threshold)
 			sample *= threshold / output;
+		// Clamp: a boosted signal must never wrap around
+		if (sample > 32767.0f)
+			return 32767;
+		if (sample < -32768.0f)
+			return -32768;
 		return (short)(sample + 0.5f);
 	}
 

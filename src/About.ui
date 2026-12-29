@@ -29,7 +29,7 @@
    </size>
   </property>
   <property name="windowTitle">
-   <string>About RP Soundboard</string>
+   <string>About Sound +</string>
   </property>
   <property name="windowIcon">
    <iconset resource="qtres.qrc">
@@ -58,7 +58,7 @@
           </font>
          </property>
          <property name="text">
-          <string>RP Soundboard</string>
+          <string>Sound +</string>
          </property>
         </widget>
        </item>
@@ -72,7 +72,7 @@
        <item>
         <widget class="QLabel" name="label_2">
          <property name="text">
-          <string>Copyright © 2026 Marius Gräfe</string>
+          <string>Based on RP Soundboard © Marius Gräfe (MIT)</string>
          </property>
         </widget>
        </item>

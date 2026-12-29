@@ -67,6 +67,12 @@ void ModelObserver_Prog::notify(ConfigModel& model, ConfigModel::notifications_e
 	case ConfigModel::NOTIFY_SET_VOLUME_REMOTE:
 		sampler->setVolumeRemote(data);
 		break;
+	case ConfigModel::NOTIFY_SET_BASS_BOOST:
+		sampler->setBassBoost(data);
+		break;
+	case ConfigModel::NOTIFY_SET_STUDIO_MODE:
+		sampler->setStudioMode(data != 0);
+		break;
 	case ConfigModel::NOTIFY_SET_PLAYBACK_LOCAL:
 		sampler->setLocalPlayback(model.getPlaybackLocal());
 		break;
@@ -153,8 +159,7 @@ void sb_init()
 
 			configModel->notifyAllEvents();
 
-			updateChecker = new UpdateChecker();
-			updateChecker->startCheck(false, configModel);
+			// Automatic update check disabled: upstream releases would replace Sound +
 		}
 	);
 }
@@ -377,7 +382,7 @@ void sb_resetFirstTimeUsage()
 	configModel->setBubbleStopBuild(0);
 	configModel->setBubbleColsBuild(0);
 	QMessageBox::information(
-		nullptr, "RP Soundboard", "First-time usage reset. Restart Teamspeak to see help stuff again."
+		nullptr, "Sound +", "First-time usage reset. Restart Teamspeak to see help stuff again."
 	);
 }
 

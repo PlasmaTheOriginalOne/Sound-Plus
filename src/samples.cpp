@@ -129,11 +129,16 @@ int Sampler::fetchSamples(
 	start = HighResClock::now();
 #endif
 
+	AudioEnhancer& fx = (&sb == &m_sbCapture) ? m_fxCapture : m_fxPlayback;
+	fx.configure(m_bassDb, m_studio);
+
 	if (channels == 1)
 	{
 		for (int i = 0; i < write; i++)
 		{
-			float sample = out[i] + m_volumeFactor * (float(in[i * 2]) + float(in[i * 2 + 1])) * 0.5f;
+			float l = in[i * 2], r = in[i * 2 + 1];
+			fx.process(l, r);
+			float sample = out[i] + m_volumeFactor * (l + r) * 0.5f;
 			pm.process(sample);
 			out[i] = pm.limit(sample, AMP_THRESH);
 		}
@@ -142,8 +147,10 @@ int Sampler::fetchSamples(
 	{
 		for (int i = 0; i < write; i++)
 		{
-			float sample0 = out[i * channels + ciLeft] + m_volumeFactor * float(in[i * 2]);
-			float sample1 = out[i * channels + ciRight] + m_volumeFactor * float(in[i * 2 + 1]);
+			float l = in[i * 2], r = in[i * 2 + 1];
+			fx.process(l, r);
+			float sample0 = out[i * channels + ciLeft] + m_volumeFactor * l;
+			float sample1 = out[i * channels + ciRight] + m_volumeFactor * r;
 			pm.process(fabs(sample0) > fabs(sample1) ? sample0 : sample1);
 			out[i * channels + ciLeft] = pm.limit(sample0, AMP_THRESH);
 			out[i * channels + ciRight] = pm.limit(sample1, AMP_THRESH);
@@ -288,6 +295,18 @@ void Sampler::setMuteMyself(bool enabled)
 }
 
 
+void Sampler::setBassBoost(int db)
+{
+	m_bassDb = db;
+}
+
+
+void Sampler::setStudioMode(bool enabled)
+{
+	m_studio = enabled;
+}
+
+
 void Sampler::setVolumeDb(double decibel)
 {
 	double factor = pow(10.0, decibel / 10.0);
@@ -333,6 +352,8 @@ bool Sampler::playSoundInternal(const SoundInfo& sound, bool preview)
 	}
 
 	m_soundDbSetting = (double)sound.volume;
+	m_fxCapture.reset();
+	m_fxPlayback.reset();
 	setVolumeDb(m_globalDbSettingLocal + m_soundDbSetting);
 
 	SampleBuffer::Lock sblc(m_sbCapture.getMutex());

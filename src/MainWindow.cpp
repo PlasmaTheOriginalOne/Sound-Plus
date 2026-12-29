@@ -165,6 +165,41 @@ MainWindow::MainWindow(ConfigModel* model, QWidget* parent /*= 0*/) :
 	configsSection->setContentLayout(*ui->configsWidget->layout());
 	layout()->addWidget(configsSection);
 
+	// Always visible sound toolbar at the bottom: applies to every sound, also while playing
+	auto* soundBar = new QFrame(this);
+	soundBar->setFrameShape(QFrame::StyledPanel);
+	soundBar->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+	auto* barLayout = new QHBoxLayout(soundBar);
+	barLayout->setContentsMargins(8, 4, 8, 4);
+	auto* bassLabel = new QLabel("Bass: 0 dB", soundBar);
+	bassLabel->setMinimumWidth(80);
+	auto* bassSlider = new QSlider(Qt::Horizontal, soundBar);
+	bassSlider->setObjectName("sl_bassBoost");
+	bassSlider->setRange(0, 12);
+	auto* studioBox = new QCheckBox("Studio Sound", soundBar);
+	studioBox->setObjectName("cb_studio");
+	auto* resetButton = new QPushButton("Reset", soundBar);
+	resetButton->setToolTip("Restore the original sound (Bass 0 dB, Studio off)");
+	resetButton->setAutoDefault(false);
+	barLayout->addWidget(bassLabel);
+	barLayout->addWidget(bassSlider, 1);
+	barLayout->addWidget(studioBox);
+	barLayout->addWidget(resetButton);
+	layout()->addWidget(soundBar);
+	connect(bassSlider, &QSlider::valueChanged, this, [this, bassLabel](int v) {
+		bassLabel->setText(QString("Bass: %1 dB").arg(v));
+		if (v != m_model->getBassBoost())
+			m_model->setBassBoost(v);
+	});
+	connect(studioBox, &QCheckBox::toggled, this, [this](bool on) {
+		if (on != m_model->getStudioMode())
+			m_model->setStudioMode(on);
+	});
+	connect(resetButton, &QPushButton::clicked, this, [bassSlider, studioBox]() {
+		bassSlider->setValue(0);
+		studioBox->setChecked(false);
+	});
+
 	QAction* actChooseFile = new QAction("Choose File", this);
 	actChooseFile->setData((int)BC_CHOOSE);
 	m_buttonContextMenu.addAction(actChooseFile);
@@ -585,7 +620,7 @@ void MainWindow::createBubbles()
 	m_notConnectedBubble->setClosable(false);
 	m_notConnectedBubble->setText(
 		"You are not connected to a server.\n"
-		"RP Soundboard is disabled until you are connected properly."
+		"Sound + is disabled until you are connected properly."
 	);
 	m_notConnectedBubble->attachTo(this);
 
@@ -1029,6 +1064,14 @@ void MainWindow::ModelObserver::notify(ConfigModel& model, ConfigModel::notifica
 	case ConfigModel::NOTIFY_SET_VOLUME_REMOTE:
 		if (p.ui->sl_volumeRemote->value() != model.getVolumeRemote())
 			p.ui->sl_volumeRemote->setValue(model.getVolumeRemote());
+		break;
+	case ConfigModel::NOTIFY_SET_BASS_BOOST:
+		if (auto* s = p.findChild<QSlider*>("sl_bassBoost"))
+			s->setValue(data);
+		break;
+	case ConfigModel::NOTIFY_SET_STUDIO_MODE:
+		if (auto* b = p.findChild<QCheckBox*>("cb_studio"))
+			b->setChecked(data != 0);
 		break;
 	case ConfigModel::NOTIFY_SET_PLAYBACK_LOCAL:
 		if (p.ui->cb_mute_locally->isChecked() != !model.getPlaybackLocal())

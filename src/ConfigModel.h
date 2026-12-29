@@ -38,6 +38,8 @@ class ConfigModel
 		NOTIFY_SET_HOTKEYS_ENABLED,
 		NOTIFY_SET_NEXT_UPDATE_CHECK,
 		NOTIFY_SET_THEME_MODE,
+		NOTIFY_SET_BASS_BOOST,
+		NOTIFY_SET_STUDIO_MODE,
 	};
 
 	class Observer
@@ -87,6 +89,18 @@ class ConfigModel
 		return m_volumeRemote;
 	}
 	void setVolumeRemote(int val);
+
+	inline int getBassBoost() const
+	{
+		return m_bassBoost;
+	}
+	void setBassBoost(int val);
+
+	inline bool getStudioMode() const
+	{
+		return m_studioMode;
+	}
+	void setStudioMode(bool val);
 
 	inline bool getPlaybackLocal() const
 	{
@@ -178,6 +192,8 @@ class ConfigModel
 	std::array<int, NUM_CONFIGS> m_cols;
 	int m_volumeLocal;
 	int m_volumeRemote;
+	int m_bassBoost = 0;
+	bool m_studioMode = false;
 	bool m_playbackLocal;
 	bool m_muteMyselfDuringPb;
 	int m_windowWidth;

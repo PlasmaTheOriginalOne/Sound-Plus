@@ -1,4 +1,4 @@
-Name = RP Soundboard
+Name = Sound +
 Type = Plugin
 Author = Marius Gräfe
 Version = @version@

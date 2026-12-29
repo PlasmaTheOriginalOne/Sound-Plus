@@ -13,6 +13,7 @@
 #include "SampleBuffer.h"
 #include "SampleProducerThread.h"
 #include "peakmeter.h"
+#include "AudioEnhancer.h"
 
 #include <mutex>
 #include <atomic>
@@ -50,6 +51,8 @@ class Sampler : public QObject
 	void setVolumeRemote(int vol);
 	void setLocalPlayback(bool enabled);
 	void setMuteMyself(bool enabled);
+	void setBassBoost(int db);
+	void setStudioMode(bool enabled);
 	void pausePlayback();
 	void unpausePlayback();
 	inline state_e getState() const
@@ -94,4 +97,8 @@ class Sampler : public QObject
 	std::atomic<state_e> m_state;
 	bool m_localPlayback;
 	bool m_muteMyself;
+	AudioEnhancer m_fxCapture;
+	AudioEnhancer m_fxPlayback;
+	std::atomic<int> m_bassDb {0};
+	std::atomic<bool> m_studio {false};
 };

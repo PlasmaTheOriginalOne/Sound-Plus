@@ -67,6 +67,8 @@ void ConfigModel::readConfig(const QString& file)
 	int volume_old = settings.value("volume", 50).toInt();
 	m_volumeLocal = settings.value("volumeLocal", volume_old).toInt();
 	m_volumeRemote = settings.value("volumeRemote", volume_old).toInt();
+	m_bassBoost = qBound(0, settings.value("bass_boost", 0).toInt(), 12);
+	m_studioMode = settings.value("studio_mode", false).toBool();
 	m_playbackLocal = settings.value("playback_local", true).toBool();
 	m_muteMyselfDuringPb = settings.value("mute_myself_during_pb", false).toBool();
 	m_windowWidth = settings.value("window_width", 600).toInt();
@@ -95,6 +97,8 @@ void ConfigModel::writeConfig(const QString& file)
 	settings.setValue("config_build", buildinfo_getBuildNumber());
 	settings.setValue("volumeLocal", m_volumeLocal);
 	settings.setValue("volumeRemote", m_volumeRemote);
+	settings.setValue("bass_boost", m_bassBoost);
+	settings.setValue("studio_mode", m_studioMode);
 	settings.setValue("playback_local", m_playbackLocal);
 	settings.setValue("mute_myself_during_pb", m_muteMyselfDuringPb);
 	settings.setValue("window_width", m_windowWidth);
@@ -249,6 +253,20 @@ void ConfigModel::setVolumeRemote(int val)
 	notify(NOTIFY_SET_VOLUME_REMOTE, val);
 }
 
+void ConfigModel::setBassBoost(int val)
+{
+	m_bassBoost = val;
+	writeConfig();
+	notify(NOTIFY_SET_BASS_BOOST, val);
+}
+
+void ConfigModel::setStudioMode(bool val)
+{
+	m_studioMode = val;
+	writeConfig();
+	notify(NOTIFY_SET_STUDIO_MODE, val ? 1 : 0);
+}
+
 void ConfigModel::setPlaybackLocal(bool val)
 {
 	m_playbackLocal = val;
@@ -374,6 +392,8 @@ void ConfigModel::notifyAllEvents()
 	notify(NOTIFY_SET_ROWS, getRows());
 	notify(NOTIFY_SET_VOLUME_LOCAL, m_volumeLocal);
 	notify(NOTIFY_SET_VOLUME_REMOTE, m_volumeRemote);
+	notify(NOTIFY_SET_BASS_BOOST, m_bassBoost);
+	notify(NOTIFY_SET_STUDIO_MODE, m_studioMode);
 	notify(NOTIFY_SET_PLAYBACK_LOCAL, m_playbackLocal);
 	notify(NOTIFY_SET_MUTE_MYSELF_DURING_PB, m_muteMyselfDuringPb);
 	notify(NOTIFY_SET_WINDOW_SIZE, 0);
