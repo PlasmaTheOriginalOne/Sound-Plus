@@ -11,6 +11,7 @@
 
 #include "inputfile.h"
 #include "samples.h"
+#include <cmath>
 #include "SoundInfo.h"
 #include "ts3log.h"
 #include "HighResClock.h"
@@ -119,7 +120,12 @@ int Sampler::fetchSamples(
 		for (int i = 0; i < count; i++)
 			samples[i * channels + ciRight] = 0;
 
-	const int write = std::min(count, sb.avail());
+	// Slowed: read the source slower than the output, 3 % per step
+	const double rate = 1.0 - 0.03 * m_extra[4];
+	double& frac = (&sb == &m_sbCapture) ? m_fracCapture : m_fracPlayback;
+	const int avail = sb.avail();
+	const int write = std::min(count, std::max(1, (int)std::ceil((avail - frac) / rate)));
+	const int consumed = std::min(avail, (int)(frac + write * rate));
 
 	const short* const in = sb.getBufferData();
 	short* const out = samples;
@@ -134,7 +140,7 @@ int Sampler::fetchSamples(
 	// position and equalizer follow the buffer that drives playback
 	const bool primary = (m_state == ePLAYING_PREVIEW) == (&sb == &m_sbPlayback);
 	if (primary)
-		m_played += write;
+		m_played += consumed;
 	auto scope = [this, primary](float v) {
 		if (primary)
 		{
@@ -143,11 +149,20 @@ int Sampler::fetchSamples(
 		}
 	};
 
+	// linear interpolation between neighbouring source frames
+	auto source = [&](int i, int ch) {
+		const double pos = frac + i * rate;
+		const int n = std::min((int)pos, avail - 1);
+		const int next = std::min(n + 1, avail - 1);
+		const float t = (float)(pos - (int)pos);
+		return m_volumeFactor * (in[n * 2 + ch] + t * (in[next * 2 + ch] - in[n * 2 + ch]));
+	};
+
 	if (channels == 1)
 	{
 		for (int i = 0; i < write; i++)
 		{
-			float l = m_volumeFactor * in[i * 2], r = m_volumeFactor * in[i * 2 + 1];
+			float l = source(i, 0), r = source(i, 1);
 			// volume limiter first, effects afterwards so they stay audible
 			pm.process(out[i] + (l + r) * 0.5f);
 			const float level = pm.getOutput();
@@ -163,7 +178,7 @@ int Sampler::fetchSamples(
 	{
 		for (int i = 0; i < write; i++)
 		{
-			float l = m_volumeFactor * in[i * 2], r = m_volumeFactor * in[i * 2 + 1];
+			float l = source(i, 0), r = source(i, 1);
 			const float mix0 = out[i * channels + ciLeft] + l;
 			const float mix1 = out[i * channels + ciRight] + r;
 			pm.process(fabs(mix0) > fabs(mix1) ? mix0 : mix1);
@@ -180,7 +195,8 @@ int Sampler::fetchSamples(
 		}
 	}
 
-	sb.consume(nullptr, write, true);
+	frac = consumed < avail ? frac + write * rate - consumed : 0.0;
+	sb.consume(nullptr, consumed, true);
 
 #ifdef MEASURE_PERFORMANCE
 	end = HighResClock::now();
@@ -332,7 +348,7 @@ void Sampler::setEcho(int level)
 
 void Sampler::setExtraFx(int id, int value)
 {
-	if (id >= 0 && id < 4)
+	if (id >= 0 && id < 5)
 		m_extra[id] = value;
 }
 

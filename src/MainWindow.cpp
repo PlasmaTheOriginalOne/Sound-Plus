@@ -170,9 +170,9 @@ MainWindow::MainWindow(ConfigModel* model, QWidget* parent /*= 0*/) :
 	// Sound effects in a compact two column grid
 	auto* fxWidget = new QWidget(this);
 	auto* grid = new QGridLayout(fxWidget);
-	grid->setContentsMargins(4, 2, 4, 2);
+	grid->setContentsMargins(4, 4, 4, 6);
 	grid->setHorizontalSpacing(6);
-	grid->setVerticalSpacing(2);
+	grid->setVerticalSpacing(6);
 	grid->setColumnStretch(1, 1);
 	grid->setColumnStretch(3, 1);
 	auto addSlider = [this, grid, fxWidget](const char* name, const QString& title, int min, int max, int row, int col) {
@@ -193,6 +193,7 @@ MainWindow::MainWindow(ConfigModel* model, QWidget* parent /*= 0*/) :
 	QSlider* treble = addSlider("sl_fx1", "Treble", -10, 10, 2, 0);
 	QSlider* echo = addSlider("sl_echo", "Echo", 0, 10, 0, 2);
 	QSlider* reverb = addSlider("sl_fx2", "Reverb", 0, 10, 1, 2);
+	QSlider* slowed = addSlider("sl_fx4", "Slowed", 0, 10, 2, 2);
 	auto* studio = new QCheckBox("Studio Sound", fxWidget);
 	studio->setObjectName("cb_studio");
 	auto* radio = new QCheckBox("Radio Voice", fxWidget);
@@ -200,6 +201,7 @@ MainWindow::MainWindow(ConfigModel* model, QWidget* parent /*= 0*/) :
 	auto* reset = new QPushButton("Reset", fxWidget);
 	reset->setAutoDefault(false);
 	auto* checks = new QHBoxLayout();
+	checks->setSpacing(24);
 	checks->addWidget(studio);
 	checks->addWidget(radio);
 	checks->addStretch(1);
@@ -219,6 +221,10 @@ MainWindow::MainWindow(ConfigModel* model, QWidget* parent /*= 0*/) :
 			if (v != m_model->getExtraFx(id))
 				m_model->setExtraFx(id, v);
 		});
+	connect(slowed, &QSlider::valueChanged, this, [this](int v) {
+		if (v != m_model->getExtraFx(4))
+			m_model->setExtraFx(4, v);
+	});
 	connect(studio, &QCheckBox::toggled, this, [this](bool on) {
 		if (on != m_model->getStudioMode())
 			m_model->setStudioMode(on);
@@ -227,14 +233,16 @@ MainWindow::MainWindow(ConfigModel* model, QWidget* parent /*= 0*/) :
 		if (on != (m_model->getExtraFx(3) != 0))
 			m_model->setExtraFx(3, on ? 1 : 0);
 	});
-	connect(reset, &QPushButton::clicked, this, [bass, echo, mid, treble, reverb, studio, radio]() {
-		for (QSlider* sl : {bass, echo, mid, treble, reverb})
+	connect(reset, &QPushButton::clicked, this, [bass, echo, mid, treble, reverb, slowed, studio, radio]() {
+		for (QSlider* sl : {bass, echo, mid, treble, reverb, slowed})
 			sl->setValue(0);
 		studio->setChecked(false);
 		radio->setChecked(false);
 	});
 	auto* extraSection = new ExpandableSection("Additional Settings", 200, this);
 	extraSection->setContentLayout(*grid);
+	// the section took over the layout and its controls; remove the empty holder
+	delete fxWidget;
 	layout()->addWidget(extraSection);
 
 	configsSection = new ExpandableSection("Configurations", 200, this);

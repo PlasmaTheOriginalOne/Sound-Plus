@@ -104,7 +104,7 @@ class ConfigModel
 	}
 	void setEcho(int val);
 
-	// 0 mid, 1 treble, 2 reverb, 3 radio voice
+	// 0 mid, 1 treble, 2 reverb, 3 radio voice, 4 slowed
 	inline int getExtraFx(int id) const
 	{
 		return m_extraFx[id];
@@ -210,7 +210,7 @@ class ConfigModel
 	int m_bassBoost = 0;
 	bool m_studioMode = false;
 	int m_echo = 0;
-	int m_extraFx[4] = {0, 0, 0, 0};
+	int m_extraFx[5] = {0, 0, 0, 0, 0};
 	bool m_playbackLocal;
 	bool m_muteMyselfDuringPb;
 	int m_windowWidth;

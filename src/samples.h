@@ -109,7 +109,9 @@ class Sampler : public QObject
 	std::atomic<int> m_bassDb {0};
 	std::atomic<bool> m_studio {false};
 	std::atomic<int> m_echo {0};
-	std::atomic<int> m_extra[4] {{0}, {0}, {0}, {0}};
+	std::atomic<int> m_extra[5] {{0}, {0}, {0}, {0}, {0}};
+	double m_fracCapture = 0;
+	double m_fracPlayback = 0;
 	float m_scope[ScopeSize] = {};
 	int m_scopePos = 0;
 	long long m_played = 0;
