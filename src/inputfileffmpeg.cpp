@@ -100,6 +100,7 @@ class InputFileFFmpeg : public InputFile
 	int64_t m_maxConvertedSamples;
 	int64_t m_nextSeekTimestamp;
 	int64_t m_skipSamples;
+	double m_startPos = 0.0;
 };
 
 
@@ -229,6 +230,7 @@ bool InputFileFFmpeg::openInternal(const char* filename, double startPosSeconds,
 	}
 
 	m_opened = true;
+	m_startPos = startPosSeconds > 0.0 ? startPosSeconds : 0.0;
 
 	if (startPosSeconds > 0.0)
 		seekNoLock(startPosSeconds);
@@ -278,7 +280,16 @@ int InputFileFFmpeg::seek(double seconds)
 	if (!m_opened)
 		return -1;
 
-	return seekNoLock(seconds);
+	if (seekNoLock(seconds) != 0)
+		return -1;
+
+	// playing may continue after the end of the file was already decoded
+	swr_init(m_swrCtx);
+	m_done = false;
+	m_skipSamples = 0;
+	if (m_maxConvertedSamples > 0)
+		m_convertedSamples = std::max(int64_t(0), int64_t((seconds - m_startPos) * m_outputSamplerate));
+	return 0;
 }
 
 

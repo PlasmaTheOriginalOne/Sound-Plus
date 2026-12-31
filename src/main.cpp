@@ -70,6 +70,9 @@ void ModelObserver_Prog::notify(ConfigModel& model, ConfigModel::notifications_e
 	case ConfigModel::NOTIFY_SET_BASS_BOOST:
 		sampler->setBassBoost(data);
 		break;
+	case ConfigModel::NOTIFY_SET_EXTRA_FX:
+		sampler->setExtraFx(data, model.getExtraFx(data));
+		break;
 	case ConfigModel::NOTIFY_SET_ECHO:
 		sampler->setEcho(data);
 		break;
@@ -127,7 +130,7 @@ Sampler* sb_getSampler()
 void sb_init()
 {
 #ifdef _DEBUG
-	QMessageBox::information(nullptr, "", "rp soundboard plugin init, attach debugger now");
+	QMessageBox::information(nullptr, "", "Sound + plugin init, attach debugger now");
 #endif
 
 	QTimer::singleShot(

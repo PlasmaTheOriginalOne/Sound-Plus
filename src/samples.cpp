@@ -130,7 +130,18 @@ int Sampler::fetchSamples(
 #endif
 
 	AudioEnhancer& fx = (&sb == &m_sbCapture) ? m_fxCapture : m_fxPlayback;
-	fx.configure(m_bassDb, m_studio, m_echo);
+	fx.configure(m_bassDb, m_studio, m_echo, m_extra[0], m_extra[1], m_extra[2], m_extra[3] != 0);
+	// position and equalizer follow the buffer that drives playback
+	const bool primary = (m_state == ePLAYING_PREVIEW) == (&sb == &m_sbPlayback);
+	if (primary)
+		m_played += write;
+	auto scope = [this, primary](float v) {
+		if (primary)
+		{
+			m_scope[m_scopePos] = v;
+			m_scopePos = (m_scopePos + 1) % ScopeSize;
+		}
+	};
 
 	if (channels == 1)
 	{
@@ -144,6 +155,7 @@ int Sampler::fetchSamples(
 			l *= gain;
 			r *= gain;
 			fx.process(l, r);
+			scope((l + r) * 0.5f);
 			out[i] = pm.limit(out[i] * gain + (l + r) * 0.5f, 1.0e9f);
 		}
 	}
@@ -160,6 +172,7 @@ int Sampler::fetchSamples(
 			l *= gain;
 			r *= gain;
 			fx.process(l, r);
+			scope((l + r) * 0.5f);
 			const float other0 = out[i * channels + ciLeft] * gain;
 			const float other1 = out[i * channels + ciRight] * gain;
 			out[i * channels + ciLeft] = pm.limit(other0 + l, 1.0e9f);
@@ -317,6 +330,59 @@ void Sampler::setEcho(int level)
 }
 
 
+void Sampler::setExtraFx(int id, int value)
+{
+	if (id >= 0 && id < 4)
+		m_extra[id] = value;
+}
+
+
+void Sampler::seek(double seconds)
+{
+	std::lock_guard<std::mutex> Lock(m_mutex);
+	if (!m_inputFile || m_state == eSILENT)
+		return;
+
+	seconds = std::max(0.0, std::min(seconds, m_duration - 0.2));
+	// stops the producer while the file position changes
+	m_sampleProducerThread.setSource(nullptr);
+	if (m_inputFile->seek(m_startTime + seconds) == 0)
+	{
+		SampleBuffer::Lock sblc(m_sbCapture.getMutex());
+		SampleBuffer::Lock sblp(m_sbPlayback.getMutex());
+		m_sbCapture.consume(nullptr, m_sbCapture.avail());
+		m_sbPlayback.consume(nullptr, m_sbPlayback.avail());
+		m_played = (long long)(seconds * 48000.0);
+	}
+	m_sampleProducerThread.setSource(m_inputFile);
+}
+
+
+double Sampler::positionSeconds()
+{
+	std::lock_guard<std::mutex> Lock(m_mutex);
+	return m_state == eSILENT ? 0.0 : m_played / 48000.0;
+}
+
+
+double Sampler::durationSeconds()
+{
+	std::lock_guard<std::mutex> Lock(m_mutex);
+	return m_state == eSILENT ? 0.0 : m_duration;
+}
+
+
+bool Sampler::copyScope(float* dest)
+{
+	std::lock_guard<std::mutex> Lock(m_mutex);
+	if (m_state != ePLAYING && m_state != ePLAYING_PREVIEW)
+		return false;
+	for (int i = 0; i < ScopeSize; i++)
+		dest[i] = m_scope[(m_scopePos + i) % ScopeSize];
+	return true;
+}
+
+
 void Sampler::setStudioMode(bool enabled)
 {
 	m_studio = enabled;
@@ -368,6 +434,11 @@ bool Sampler::playSoundInternal(const SoundInfo& sound, bool preview)
 	}
 
 	m_soundDbSetting = (double)sound.volume;
+	m_played = 0;
+	m_startTime = std::max(0.0, sound.getStartTime());
+	m_duration = std::max(0.0, m_inputFile->outputSamplesEstimation() / 48000.0 - m_startTime);
+	if (sound.getPlayTime() > 0.0)
+		m_duration = std::min(m_duration, sound.getPlayTime());
 	m_fxCapture.reset();
 	m_fxPlayback.reset();
 	setVolumeDb(m_globalDbSettingLocal + m_soundDbSetting);

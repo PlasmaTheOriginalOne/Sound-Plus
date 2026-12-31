@@ -268,7 +268,7 @@ extern "C"
 #else
 		BEGIN_CREATE_MENUS(2); /* IMPORTANT: Number of menu items must be correct! */
 #endif
-		CREATE_MENU_ITEM(PLUGIN_MENU_TYPE_GLOBAL, MENU_ID_SHOW_CONFIG, "Open Soundboard", "rpmb_icon_16.png");
+		CREATE_MENU_ITEM(PLUGIN_MENU_TYPE_GLOBAL, MENU_ID_SHOW_CONFIG, "Open Sound +", "rpmb_icon_16.png");
 		CREATE_MENU_ITEM(PLUGIN_MENU_TYPE_GLOBAL, MENU_ID_SHOW_ABOUT, "About", "rpmb_icon_16.png");
 #ifdef RPSB_DEBUG
 		CREATE_MENU_ITEM(

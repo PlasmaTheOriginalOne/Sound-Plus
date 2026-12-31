@@ -31,6 +31,8 @@
 #include "plugin.h"
 #include "ExpandableSection.h"
 #include "samples.h"
+#include "PlayerWidgets.h"
+#include <QGridLayout>
 #include "SoundButton.h"
 
 #ifdef _WIN32
@@ -157,58 +159,83 @@ MainWindow::MainWindow(ConfigModel* model, QWidget* parent /*= 0*/) :
 	connect(m_themeButton, &QPushButton::clicked, this, &MainWindow::onThemeButtonClicked);
 	ui->mainControlLineLayout->addWidget(m_themeButton);
 
-	// Sound effects, part of the collapsible Settings section
-	auto makeRow = [this](const char* name, int max, QLabel*& label) {
-		auto* row = new QHBoxLayout();
-		label = new QLabel(this);
-		label->setMinimumWidth(80);
-		auto* slider = new QSlider(Qt::Horizontal, this);
-		slider->setObjectName(name);
-		slider->setRange(0, max);
-		row->addWidget(label);
-		row->addWidget(slider);
-		ui->verticalLayout_3->addLayout(row);
-		return slider;
-	};
-	QLabel* bassLabel = nullptr;
-	QLabel* echoLabel = nullptr;
-	auto* bassSlider = makeRow("sl_bassBoost", 12, bassLabel);
-	auto* echoSlider = makeRow("sl_echo", 10, echoLabel);
-	bassLabel->setText("Bass: 0");
-	echoLabel->setText("Echo: 0");
-	auto* fxRow = new QHBoxLayout();
-	auto* studioBox = new QCheckBox("Studio Sound", this);
-	studioBox->setObjectName("cb_studio");
-	auto* resetButton = new QPushButton("Reset", this);
-	resetButton->setToolTip("Restore the original sound (Bass, Echo and Studio off)");
-	resetButton->setAutoDefault(false);
-	fxRow->addWidget(studioBox);
-	fxRow->addStretch(1);
-	fxRow->addWidget(resetButton);
-	ui->verticalLayout_3->addLayout(fxRow);
-	connect(bassSlider, &QSlider::valueChanged, this, [this, bassLabel](int v) {
-		bassLabel->setText(QString("Bass: %1").arg(v));
-		if (v != m_model->getBassBoost())
-			m_model->setBassBoost(v);
-	});
-	connect(echoSlider, &QSlider::valueChanged, this, [this, echoLabel](int v) {
-		echoLabel->setText(QString("Echo: %1").arg(v));
-		if (v != m_model->getEcho())
-			m_model->setEcho(v);
-	});
-	connect(studioBox, &QCheckBox::toggled, this, [this](bool on) {
-		if (on != m_model->getStudioMode())
-			m_model->setStudioMode(on);
-	});
-	connect(resetButton, &QPushButton::clicked, this, [bassSlider, echoSlider, studioBox]() {
-		bassSlider->setValue(0);
-		echoSlider->setValue(0);
-		studioBox->setChecked(false);
-	});
+	// Seek bar above the volume sliders and equalizer next to stop / pause
+	ui->verticalLayout_3->insertWidget(0, new SeekBar(this));
+	ui->horizontalLayout_4->addWidget(new SpectrumWidget(this), 1);
 
 	settingsSection = new ExpandableSection("Settings", 200, this);
 	settingsSection->setContentLayout(*ui->settingsWidget->layout());
 	layout()->addWidget(settingsSection);
+
+	// Sound effects in a compact two column grid
+	auto* fxWidget = new QWidget(this);
+	auto* grid = new QGridLayout(fxWidget);
+	grid->setContentsMargins(4, 2, 4, 2);
+	grid->setHorizontalSpacing(6);
+	grid->setVerticalSpacing(2);
+	grid->setColumnStretch(1, 1);
+	grid->setColumnStretch(3, 1);
+	auto addSlider = [this, grid, fxWidget](const char* name, const QString& title, int min, int max, int row, int col) {
+		auto* label = new QLabel(title + ": 0", fxWidget);
+		label->setMinimumWidth(68);
+		auto* slider = new QSlider(Qt::Horizontal, fxWidget);
+		slider->setObjectName(name);
+		slider->setRange(min, max);
+		grid->addWidget(label, row, col);
+		grid->addWidget(slider, row, col + 1);
+		connect(slider, &QSlider::valueChanged, this, [label, title](int v) {
+			label->setText(QString("%1: %2").arg(title).arg(v));
+		});
+		return slider;
+	};
+	QSlider* bass = addSlider("sl_bassBoost", "Bass", 0, 12, 0, 0);
+	QSlider* mid = addSlider("sl_fx0", "Mid", -10, 10, 1, 0);
+	QSlider* treble = addSlider("sl_fx1", "Treble", -10, 10, 2, 0);
+	QSlider* echo = addSlider("sl_echo", "Echo", 0, 10, 0, 2);
+	QSlider* reverb = addSlider("sl_fx2", "Reverb", 0, 10, 1, 2);
+	auto* studio = new QCheckBox("Studio Sound", fxWidget);
+	studio->setObjectName("cb_studio");
+	auto* radio = new QCheckBox("Radio Voice", fxWidget);
+	radio->setObjectName("cb_radio");
+	auto* reset = new QPushButton("Reset", fxWidget);
+	reset->setAutoDefault(false);
+	auto* checks = new QHBoxLayout();
+	checks->addWidget(studio);
+	checks->addWidget(radio);
+	checks->addStretch(1);
+	grid->addLayout(checks, 3, 0, 1, 3);
+	grid->addWidget(reset, 3, 3, Qt::AlignRight);
+	connect(bass, &QSlider::valueChanged, this, [this](int v) {
+		if (v != m_model->getBassBoost())
+			m_model->setBassBoost(v);
+	});
+	connect(echo, &QSlider::valueChanged, this, [this](int v) {
+		if (v != m_model->getEcho())
+			m_model->setEcho(v);
+	});
+	QSlider* extra[3] = {mid, treble, reverb};
+	for (int id = 0; id < 3; id++)
+		connect(extra[id], &QSlider::valueChanged, this, [this, id](int v) {
+			if (v != m_model->getExtraFx(id))
+				m_model->setExtraFx(id, v);
+		});
+	connect(studio, &QCheckBox::toggled, this, [this](bool on) {
+		if (on != m_model->getStudioMode())
+			m_model->setStudioMode(on);
+	});
+	connect(radio, &QCheckBox::toggled, this, [this](bool on) {
+		if (on != (m_model->getExtraFx(3) != 0))
+			m_model->setExtraFx(3, on ? 1 : 0);
+	});
+	connect(reset, &QPushButton::clicked, this, [bass, echo, mid, treble, reverb, studio, radio]() {
+		for (QSlider* sl : {bass, echo, mid, treble, reverb})
+			sl->setValue(0);
+		studio->setChecked(false);
+		radio->setChecked(false);
+	});
+	auto* extraSection = new ExpandableSection("Additional Settings", 200, this);
+	extraSection->setContentLayout(*grid);
+	layout()->addWidget(extraSection);
 
 	configsSection = new ExpandableSection("Configurations", 200, this);
 	configsSection->setContentLayout(*ui->configsWidget->layout());
@@ -672,7 +699,7 @@ void MainWindow::createBubbles()
 		m_colsBubble = new SpeechBubble(this);
 		m_colsBubble->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Minimum);
 		m_colsBubble->setFixedSize(250, 80);
-		m_colsBubble->setText("Change the number of buttons on the soundboard.");
+		m_colsBubble->setText("Change the number of buttons on Sound +.");
 		m_colsBubble->attachTo(ui->sb_cols);
 		m_colsBubble->setTempHidden(true);
 		connect(m_colsBubble, &SpeechBubble::closePressed, [this]() {
@@ -1082,6 +1109,15 @@ void MainWindow::ModelObserver::notify(ConfigModel& model, ConfigModel::notifica
 	case ConfigModel::NOTIFY_SET_BASS_BOOST:
 		if (auto* s = p.findChild<QSlider*>("sl_bassBoost"))
 			s->setValue(data);
+		break;
+	case ConfigModel::NOTIFY_SET_EXTRA_FX:
+		if (data == 3)
+		{
+			if (auto* b = p.findChild<QCheckBox*>("cb_radio"))
+				b->setChecked(model.getExtraFx(3) != 0);
+		}
+		else if (auto* sl = p.findChild<QSlider*>(QString("sl_fx%1").arg(data)))
+			sl->setValue(model.getExtraFx(data));
 		break;
 	case ConfigModel::NOTIFY_SET_ECHO:
 		if (auto* e = p.findChild<QSlider*>("sl_echo"))

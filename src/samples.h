@@ -54,6 +54,12 @@ class Sampler : public QObject
 	void setBassBoost(int db);
 	void setStudioMode(bool enabled);
 	void setEcho(int level);
+	void setExtraFx(int id, int value);
+	void seek(double seconds);
+	double positionSeconds();
+	double durationSeconds();
+	static const int ScopeSize = 1024;
+	bool copyScope(float* dest);
 	void pausePlayback();
 	void unpausePlayback();
 	inline state_e getState() const
@@ -103,4 +109,10 @@ class Sampler : public QObject
 	std::atomic<int> m_bassDb {0};
 	std::atomic<bool> m_studio {false};
 	std::atomic<int> m_echo {0};
+	std::atomic<int> m_extra[4] {{0}, {0}, {0}, {0}};
+	float m_scope[ScopeSize] = {};
+	int m_scopePos = 0;
+	long long m_played = 0;
+	double m_startTime = 0;
+	double m_duration = 0;
 };

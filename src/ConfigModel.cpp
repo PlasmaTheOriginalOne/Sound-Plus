@@ -18,6 +18,9 @@
 #include "plugin.h"
 
 
+static const char* const extraFxKeys[4] = {"fx_mid", "fx_treble", "fx_reverb", "fx_radio"};
+
+
 ConfigModel::ConfigModel()
 {
 	m_rows.fill(2);
@@ -69,6 +72,8 @@ void ConfigModel::readConfig(const QString& file)
 	m_volumeRemote = settings.value("volumeRemote", volume_old).toInt();
 	m_bassBoost = qBound(0, settings.value("bass_boost", 0).toInt(), 12);
 	m_echo = qBound(0, settings.value("echo", 0).toInt(), 10);
+	for (int i = 0; i < 4; i++)
+		m_extraFx[i] = qBound(-10, settings.value(extraFxKeys[i], 0).toInt(), 10);
 	m_studioMode = settings.value("studio_mode", false).toBool();
 	m_playbackLocal = settings.value("playback_local", true).toBool();
 	m_muteMyselfDuringPb = settings.value("mute_myself_during_pb", false).toBool();
@@ -101,6 +106,8 @@ void ConfigModel::writeConfig(const QString& file)
 	settings.setValue("bass_boost", m_bassBoost);
 	settings.setValue("studio_mode", m_studioMode);
 	settings.setValue("echo", m_echo);
+	for (int i = 0; i < 4; i++)
+		settings.setValue(extraFxKeys[i], m_extraFx[i]);
 	settings.setValue("playback_local", m_playbackLocal);
 	settings.setValue("mute_myself_during_pb", m_muteMyselfDuringPb);
 	settings.setValue("window_width", m_windowWidth);
@@ -270,6 +277,14 @@ void ConfigModel::setEcho(int val)
 }
 
 
+void ConfigModel::setExtraFx(int id, int val)
+{
+	m_extraFx[id] = val;
+	writeConfig();
+	notify(NOTIFY_SET_EXTRA_FX, id);
+}
+
+
 void ConfigModel::setStudioMode(bool val)
 {
 	m_studioMode = val;
@@ -405,6 +420,8 @@ void ConfigModel::notifyAllEvents()
 	notify(NOTIFY_SET_BASS_BOOST, m_bassBoost);
 	notify(NOTIFY_SET_STUDIO_MODE, m_studioMode);
 	notify(NOTIFY_SET_ECHO, m_echo);
+	for (int i = 0; i < 4; i++)
+		notify(NOTIFY_SET_EXTRA_FX, i);
 	notify(NOTIFY_SET_PLAYBACK_LOCAL, m_playbackLocal);
 	notify(NOTIFY_SET_MUTE_MYSELF_DURING_PB, m_muteMyselfDuringPb);
 	notify(NOTIFY_SET_WINDOW_SIZE, 0);

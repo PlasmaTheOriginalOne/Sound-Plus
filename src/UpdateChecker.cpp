@@ -138,7 +138,7 @@ void UpdateChecker::onFinishDownloadXml(QNetworkReply* reply)
 
 		if (m_explicitCheck)
 		{
-			QMessageBox::information(nullptr, "Update Check", "Your version of RP Soundboard is up to date.");
+			QMessageBox::information(nullptr, "Update Check", "Your version of Sound + is up to date.");
 		}
 	}
 }
@@ -222,13 +222,13 @@ void UpdateChecker::notifyUserOfUpdate()
 	QMessageBox msgBox;
 	msgBox.setTextFormat(Qt::RichText);
 	msgBox.setText(QString(
-						"A new version of RP Soundboard is available (%1).<br /><br />"
+						"A new version of Sound + is available (%1).<br /><br />"
 						"You can download it here: <a href=\"%2\">%2</a>"
 	)
 						.arg(versionLabel)
 						.arg(GITHUB_URL));
 	msgBox.setIcon(QMessageBox::Information);
-	msgBox.setWindowTitle("New version of RP Soundboard!");
+	msgBox.setWindowTitle("New version of Sound +!");
 	msgBox.setStandardButtons(QMessageBox::Ok);
 	msgBox.setDefaultButton(QMessageBox::Ok);
 	if (m_verInfo.features.length() > 0)
@@ -276,7 +276,7 @@ bool UpdateChecker::version_info_t::valid()
 
 QByteArray UpdateChecker::getUserAgent() // static
 {
-	return QByteArray("RP Soundboard Update Checker, ") + buildinfo_getPluginVersion();
+	return QByteArray("Sound + Update Checker, ") + buildinfo_getPluginVersion();
 }
 
 

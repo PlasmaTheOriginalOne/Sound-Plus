@@ -41,6 +41,7 @@ class ConfigModel
 		NOTIFY_SET_BASS_BOOST,
 		NOTIFY_SET_STUDIO_MODE,
 		NOTIFY_SET_ECHO,
+		NOTIFY_SET_EXTRA_FX,
 	};
 
 	class Observer
@@ -102,6 +103,13 @@ class ConfigModel
 		return m_echo;
 	}
 	void setEcho(int val);
+
+	// 0 mid, 1 treble, 2 reverb, 3 radio voice
+	inline int getExtraFx(int id) const
+	{
+		return m_extraFx[id];
+	}
+	void setExtraFx(int id, int val);
 
 	inline bool getStudioMode() const
 	{
@@ -202,6 +210,7 @@ class ConfigModel
 	int m_bassBoost = 0;
 	bool m_studioMode = false;
 	int m_echo = 0;
+	int m_extraFx[4] = {0, 0, 0, 0};
 	bool m_playbackLocal;
 	bool m_muteMyselfDuringPb;
 	int m_windowWidth;
